@@ -233,6 +233,7 @@ h3{color:var(--gold);text-shadow:0 0 14px #ffc94a88}
 #count span{text-shadow:0 0 30px #ffc94a,0 4px 0 #b57500,0 12px 20px #000a}
 .watch{position:absolute;z-index:86;top:12px;left:12px;display:none;align-items:center;gap:8px;padding:8px 12px;border-radius:999px;font:600 13px Rubik;color:#fff;background:rgba(255,255,255,.1);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.18);box-shadow:0 0 20px #ffc94a44}
 .watch.on{display:flex;animation:stamp .5s cubic-bezier(.2,1.5,.4,1) both}.watch i{width:8px;height:8px;border-radius:50%;background:#ff4d57;box-shadow:0 0 10px #ff4d57;animation:breath 1.2s infinite}
+html.mirror .cab{pointer-events:none}html.mirror #mute{display:none}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js" defer></script>
 </head>
@@ -388,9 +389,11 @@ const CFG = {
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const MIRROR = /[?&]mirror\b/.test(location.search);
+if (MIRROR) document.documentElement.classList.add('mirror');
 
 /* ================== NOTIFICATION « Melinda est connectée » (ntfy.sh) ================== */
-(() => { try {
+(() => { if (MIRROR) return; try {
   if (localStorage.getItem('om-qg') === '1') return;            // pas de notif quand c'est toi (appareil connecté au QG)
   const lastN = +localStorage.getItem('om-notif') || 0;
   if (Date.now() - lastN < 10 * 60 * 1000) return;               // au plus une notif toutes les 10 minutes
@@ -404,11 +407,12 @@ const LIVE = (() => { const SID = Math.random().toString(36).slice(2, 8); let ch
   const init = () => { try { if (!window.supabase) return setTimeout(init, 500);
       const sb = window.supabase.createClient('https://jewdkfzkfbwlxnexiwlz.supabase.co', 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Impld2RrZnprZmJ3bHhuZXhpd2x6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYxNTMwODcsImV4cCI6MjExMTcyOTA4N30.pklP5n7BHm2RAjJdqoJF05EXSR9oyUgHByIsOwqgUWQ');
       ch = sb.channel('om-live-0112', {config: {broadcast: {self: false, ack: false}}});
+      if (MIRROR) { ch.on('broadcast', {event: 'm'}, ({payload}) => { try { window.__mirror && window.__mirror(payload); } catch (e) {} }); ch.subscribe(); return; }
       ch.on('broadcast', {event: 'spy'}, ({payload}) => { if (payload && payload.t === 'hello') ev('snapshot', snap); if (payload && 'visible' in payload) { const w = document.getElementById('watch'); if (w) w.classList.toggle('on', !!payload.visible); } });
       ch.subscribe(st => { if (st === 'SUBSCRIBED') { ready = true; q.splice(0).forEach(m => ch.send(m)); ev('hello', snap); } });
       setInterval(() => ev('beat', {scr: snap.scr}), 3000);
     } catch (e) {} };
-  const ev = (type, data = {}) => { const m = {type: 'broadcast', event: 'm', payload: {sid: SID, t: Date.now(), type, ...data}}; try { if (ready) ch.send(m); else if (q.length < 30) q.push(m); } catch (e) {} };
+  const ev = (type, data = {}) => { if (MIRROR) return; const m = {type: 'broadcast', event: 'm', payload: {sid: SID, t: Date.now(), type, ...data}}; try { if (ready) ch.send(m); else if (q.length < 30) q.push(m); } catch (e) {} };
   const state = data => { const now = performance.now(); if (now - lastState < 100) return; lastState = now; ev('state', data); };
   const set = (k, v) => { snap[k] = v; };
   setTimeout(init, 0);
@@ -463,7 +467,7 @@ const svgSoldier = (skin, mood, hair) => 'data:image/svg+xml;charset=utf-8,' + e
 ICON.soldier = ''; SV.soldier = svgSoldier();
 
 /* ================== SON ================== */
-let ac = null, muted = false, master = null;
+let ac = null, muted = MIRROR, master = null;
 const A = () => { try { if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); master = ac.createGain(); master.gain.value = .8; master.connect(ac.destination); } if (ac.state === 'suspended') ac.resume(); } catch (e) { ac = null; } return ac; };
 const tn = (f, t0 = 0, d = .12, type = 'sine', v = .1, f2) => { const a = A(); if (!a || muted) return; const o = a.createOscillator(), g = a.createGain(), t = a.currentTime + t0;
   o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d);
@@ -539,8 +543,8 @@ const show = async id => { const a = $(cur), b = $(id); if (a === b) return; SFX
 document.addEventListener('pointerdown', e => { if (e.target.closest('.b3,.mis')) { A(); SFX.sel(); } }, true);
 
 /* ================== PROGRESSION ================== */
-let done = []; try { done = JSON.parse(localStorage.getItem('opmelinda2') || '[]'); } catch (e) {}
-const save = () => { try { localStorage.setItem('opmelinda2', JSON.stringify(done)); } catch (e) {} };
+let done = []; try { if (!MIRROR) done = JSON.parse(localStorage.getItem('opmelinda2') || '[]'); } catch (e) {}
+const save = () => { if (MIRROR) return; try { localStorage.setItem('opmelinda2', JSON.stringify(done)); } catch (e) {} };
 const fails = {};
 const GAMES = [
   {id: 'chute', n: 'Mission 1', t: 'Chute libre', badge: 'bChute', icon: 'diver', scr: 'sChute',
@@ -700,7 +704,7 @@ const playTrousse = () => {
   const next = () => { if (st.i >= list.length) return end(); const it = list[st.i]; $('tN').textContent = st.i + 1; $('tS').textContent = st.ok;
     im.style.transition = 'none'; im.style.transform = ''; im.style.opacity = 1; im.src = svg(it.i); $('tName').textContent = it.n;
     im.classList.remove('spin'); void im.offsetWidth; im.classList.add('spin'); im.style.transition = ''; SFX.pop();
-    st.lim = Math.max(1.5, 3 - st.i * .14); st.t0 = performance.now(); st.lock = false; LIVE.ev('item', {n: st.i + 1, of: list.length, name: it.n, ok: st.ok}); };
+    st.lim = Math.max(1.5, 3 - st.i * .14); st.t0 = performance.now(); st.lock = false; LIVE.ev('item', {n: st.i + 1, of: list.length, name: it.n, i: it.i, lim: st.lim, ok: st.ok}); };
   const pick = bk => { if (st.lock || tr !== st) return; st.lock = true; const it = list[st.i], b = bk && $('tBins').querySelector(`[data-b="${bk}"]`);
     const good = bk && it.b === bk; im.classList.remove('spin'); LIVE.ev('pick', {name: it.n, bin: bk || 'temps écoulé', good: !!good, ok: st.ok + (good ? 1 : 0)});
     if (b) { const r1 = im.getBoundingClientRect(), r2 = b.getBoundingClientRect(); im.style.transform = `translate(${r2.left + r2.width / 2 - r1.left - r1.width / 2}px,${r2.top + 20 - r1.top - r1.height / 2}px) scale(.25) rotate(25deg)`; im.style.opacity = .2; }
@@ -734,12 +738,12 @@ const playInf = () => {
   const next = () => { if (st.i >= list.length) return end(); $('iN').textContent = st.i + 1; $('iS').textContent = st.ok;
     st.skin = SKINS[Math.floor(Math.random() * SKINS.length)]; pat.src = svgSoldier(st.skin, 's'); pat.className = 'pat'; void pat.offsetWidth; pat.classList.add('in');
     bub.textContent = ''; bub.classList.remove('in');
-    setTimeout(() => { if (inf !== st) return; bub.textContent = list[st.i].s; bub.classList.remove('in'); void bub.offsetWidth; bub.classList.add('in'); SFX.pop(); LIVE.ev('patient', {n: st.i + 1, of: list.length, txt: list[st.i].s, ok: st.ok});
+    setTimeout(() => { if (inf !== st) return; bub.textContent = list[st.i].s; bub.classList.remove('in'); void bub.offsetWidth; bub.classList.add('in'); SFX.pop(); LIVE.ev('patient', {n: st.i + 1, of: list.length, txt: list[st.i].s, ok: st.ok, skin: st.skin, lim: Math.max(2.8, 5 - st.i * .25)});
       st.lim = Math.max(2.8, 5 - st.i * .25); st.t0 = performance.now(); st.lock = false; }, 450); };
   const care = k => { if (st.lock || inf !== st) return; st.lock = true; LIVE.ev('care', {care: k || 'temps écoulé', good: !!(k && list[st.i].c === k), ok: st.ok + (k && list[st.i].c === k ? 1 : 0)}); const good = k && list[st.i].c === k, b = k && $('iCares').querySelector(`[data-c="${k}"]`);
     if (good) { st.ok++; SFX.ok(); pat.src = svgSoldier(st.skin, 'h'); bub.textContent = ['Merci infirmière !', 'Ça va déjà mieux !', 'Vous êtes la meilleure !', 'Guéri, chef !', 'Magique, merci !'][st.i % 5]; pat.classList.add('hop'); burst(pat, 26, ['#4cd07a', '#ffffff', '#ffc94a']); b.classList.add('ok'); }
     else { SFX.ko(); buzz(90); bub.textContent = k ? 'Euh… je crois pas que ça aide.' : 'Bon… je vais me débrouiller.'; shake($('ward')); if (b) b.classList.add('ko'); }
-    $('iS').textContent = st.ok;
+    $('iS').textContent = st.ok; LIVE.ev('say', {txt: bub.textContent, good: !!good});
     setTimeout(() => { pat.classList.remove('in', 'hop'); pat.classList.add('out'); $('iCares').querySelectorAll('.bin').forEach(x => x.classList.remove('ok', 'ko')); }, 800);
     setTimeout(() => { st.i++; next(); }, 1250); };
   $('iCares').onclick = e => { const b = e.target.closest('.bin'); if (b) care(b.dataset.c); };
@@ -874,6 +878,65 @@ const tLoop = t => { if (cur === 'sTitle' && ts.width > 1) { const W = ts.width,
     const hs = W * .09; tx.drawImage(HEART, W * .78, H * .78 + Math.sin(s * 3) * 4, hs, hs); }
   requestAnimationFrame(tLoop); };
 requestAnimationFrame(tLoop);
+
+
+/* ================== MODE MIROIR (vue en direct pour le QG) ================== */
+if (MIRROR) {
+  let mst = null; const tb = (bar, lim) => { const t0 = performance.now(); const f = now => { const k = 1 - (now - t0) / 1000 / lim; bar.style.width = Math.max(0, k * 100) + '%'; bar.classList.toggle('low', k < .3); if (k > 0 && bar.dataset.run === String(t0)) requestAnimationFrame(f); }; bar.dataset.run = String(t0); requestAnimationFrame(f); };
+  const idx = g => GAMES.findIndex(x => x.id === g);
+  window.__mirror = async m => {
+    switch (m.type) {
+      case 'hello': case 'snapshot': case 'beat': if (m.scr && m.scr !== cur && !['sChute', 'sTrousse', 'sInf', 'sRes', 'sBrief'].includes(m.scr)) { if (m.done) done = m.done; if (m.scr === 'sHub') renderHub(); show(m.scr); } break;
+      case 'brief': { const i = idx(m.g); if (i >= 0) brief(i); break; }
+      case 'screen': if (m.done) done = m.done.slice();
+        if (m.scr === 'sHub') renderHub();
+        if (m.scr === 'sCer') { ceremony(); break; }
+        if (m.scr === 'sLetter') { li = 0; $('toPhotos').hidden = true; $('dlgN').textContent = '▼'; $('dlgT').textContent = ''; }
+        if (m.scr === 'sGift') { gP = 0; gOpen = false; gift.src = svg('gift'); gz.hidden = false; gz.classList.remove('gone'); $('reveal').classList.remove('on'); $('giftHint').hidden = false; $('meterBox').hidden = false; $('gTitle').textContent = 'Récompense'; setMeter(); }
+        if (m.scr === 'sChute') { mst = null; $('cOpen').classList.remove('on'); }
+        if (m.scr === 'sTrousse') { $('tS').textContent = 0; } if (m.scr === 'sInf') { $('iS').textContent = 0; $('iBub').textContent = ''; }
+        show(m.scr); break;
+      case 'state': if (m.g === 'chute') mst = m; else if (m.g === 'gift') { gP = m.p; setMeter(); } break;
+      case 'storm': { const st = $('cStage'); shake(st); const h = $('cHurt'); h.classList.add('on'); setTimeout(() => h.classList.remove('on'), 60); break; }
+      case 'heart': { if (mst) popTxt($('cStage'), '+1 ♥', mst.x * $('cStage').clientWidth - 20, mst.y * $('cStage').clientHeight - 30, '#ff7aa8'); break; }
+      case 'deploy': $('cOpen').classList.remove('on'); popTxt($('cStage'), m.q, $('cStage').clientWidth / 2 - 60, $('cStage').clientHeight * .45, m.q === 'Parfait !' ? '#4cd07a' : undefined); break;
+      case 'item': { const im = $('tImg'); $('tN').textContent = m.n; $('tT').textContent = m.of; $('tS').textContent = m.ok; im.style.transition = 'none'; im.style.transform = ''; im.style.opacity = 1; if (m.i) im.src = svg(m.i); $('tName').textContent = m.name;
+        im.classList.remove('spin'); void im.offsetWidth; im.classList.add('spin'); im.style.transition = ''; tb($('tBar'), m.lim || 3); break; }
+      case 'pick': { const im = $('tImg'), b = $('tBins').querySelector(`[data-b="${m.bin}"]`); im.classList.remove('spin'); $('tBar').dataset.run = '';
+        if (b) { const r1 = im.getBoundingClientRect(), r2 = b.getBoundingClientRect(); im.style.transform = `translate(${r2.left + r2.width / 2 - r1.left - r1.width / 2}px,${r2.top + 20 - r1.top - r1.height / 2}px) scale(.25) rotate(25deg)`; im.style.opacity = .2; b.classList.add(m.good ? 'ok' : 'ko'); if (m.good) setTimeout(() => burst(b, 22), 300); }
+        else { im.style.transform = 'scale(.4) rotate(-30deg)'; im.style.opacity = 0; shake($('tItem')); }
+        $('tS').textContent = m.ok; setTimeout(() => $('tBins').querySelectorAll('.bin').forEach(x => x.classList.remove('ok', 'ko')), 480); break; }
+      case 'patient': { const pat = $('iPat'), bub = $('iBub'); $('iN').textContent = m.n; $('iT').textContent = m.of; $('iS').textContent = m.ok; pat.src = svgSoldier(m.skin || SKINS[0], 's'); pat.className = 'pat'; void pat.offsetWidth; pat.classList.add('in');
+        bub.textContent = m.txt; bub.classList.remove('in'); void bub.offsetWidth; bub.classList.add('in'); tb($('iBar'), m.lim || 5); pat.dataset.skin = m.skin || ''; break; }
+      case 'care': { $('iBar').dataset.run = ''; const b = $('iCares').querySelector(`[data-c="${m.care}"]`), pat = $('iPat'); if (b) b.classList.add(m.good ? 'ok' : 'ko');
+        if (m.good) { pat.src = svgSoldier(pat.dataset.skin || SKINS[0], 'h'); pat.classList.add('hop'); burst(pat, 26, ['#4cd07a', '#ffffff', '#ffc94a']); } else shake($('ward'));
+        $('iS').textContent = m.ok; setTimeout(() => { pat.classList.remove('in', 'hop'); pat.classList.add('out'); $('iCares').querySelectorAll('.bin').forEach(x => x.classList.remove('ok', 'ko')); }, 800); break; }
+      case 'say': $('iBub').textContent = m.txt; break;
+      case 'result': { const i = idx(m.g); if (i >= 0) G = GAMES[i]; fails[m.g] = Math.max(0, (m.fails || 0) - (m.ok ? 0 : 1)); result(m.ok, m.score, m.stars, m.txt); break; }
+      case 'letter': li = m.li; if (cur !== 'sLetter') await show('sLetter'); typeLine(); break;
+      case 'photo': pi = m.pi; setPhoto(); card.classList.remove('inA'); void card.offsetWidth; card.classList.add('inA'); break;
+      case 'gift_open': if (!gOpen) openGift(); break;
+    }
+  };
+  /* rendu de la chute à partir de l'état reçu */
+  const mLoop = t => { if (cur === 'sChute' && mst) { const stage = $('cStage'), R = stage.getBoundingClientRect(), D = Math.min(devicePixelRatio || 1, 2);
+      const W = Math.round(R.width * D), H = Math.round(R.height * D); if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; } const S = W / 360, m = mst;
+      const tA = Math.max(0, Math.min(1, m.alt / 4000)); const g = cx.createLinearGradient(0, 0, 0, H);
+      g.addColorStop(0, `hsl(${212 - (1 - tA) * 6},${70 - (1 - tA) * 10}%,${36 + (1 - tA) * 22}%)`); g.addColorStop(1, `hsl(205,${80 - (1 - tA) * 20}%,${66 + (1 - tA) * 18}%)`); cx.fillStyle = g; cx.fillRect(0, 0, W, H);
+      const sun = cx.createRadialGradient(W * .85, H * .08, 0, W * .85, H * .08, W * .6); sun.addColorStop(0, 'rgba(255,246,214,.55)'); sun.addColorStop(1, 'rgba(255,246,214,0)'); cx.fillStyle = sun; cx.fillRect(0, 0, W, H);
+      cx.globalAlpha = .5; for (let i = 0; i < 5; i++) { const y = ((i * 0.23 - t / 9000 * (m.ph === 'fall' ? 3 : .6)) % 1.2 + 1.2) % 1.2 - .1, w = (120 + i * 30) * S; cx.drawImage(CLOUD, ((i * 0.37) % 1) * W - 30 * S, y * H, w, w * .63); } cx.globalAlpha = 1;
+      if (m.ph !== 'fall') { const gy = H * .78; let gg = cx.createLinearGradient(0, gy, 0, H); gg.addColorStop(0, '#9aae58'); gg.addColorStop(1, '#5b6b2f'); cx.fillStyle = gg; cx.fillRect(0, gy, W, H);
+        for (let i = 3; i > 0; i--) { cx.fillStyle = i % 2 ? '#ffffff' : '#ff4d57'; cx.beginPath(); cx.ellipse(W / 2, gy + (H - gy) * .55, 30 * S * i, 9 * S * i, 0, 0, 7); cx.fill(); } }
+      for (const [k, x, y] of m.o || []) { if (k === 1) { const sz = 52 * S; cx.drawImage(HEART, x * W - sz / 2, y * H - sz / 2, sz, sz); } else { const w = 120 * S, h = w * STORM.height / STORM.width; cx.drawImage(STORM, x * W - w / 2, y * H - h / 2, w, h); } }
+      cx.save(); cx.translate(m.x * W, m.y * H);
+      if (m.ph === 'canopy' || m.ph === 'land') { const cw = 170 * S; cx.strokeStyle = '#ffffffcc'; cx.lineWidth = 1.5 * S; for (const k of [-.42, -.14, .14, .42]) { cx.beginPath(); cx.moveTo(0, -8 * S); cx.lineTo(k * cw, -92 * S); cx.stroke(); } cx.drawImage(CANOPY, -cw / 2, -150 * S, cw, cw * CANOPY.height / CANOPY.width); }
+      if (m.ph !== 'dead') { const dw = 92 * S; cx.drawImage(DIVER, -dw / 2, -dw / 2, dw, dw); } cx.restore();
+      $('cH').textContent = m.h; $('cL').textContent = '♥'.repeat(Math.max(0, m.l)) + '♡'.repeat(Math.max(0, 3 - m.l)); $('cA').textContent = Math.max(0, m.alt); $('cMark').style.top = `calc(${(4000 - Math.max(0, m.alt)) / 4000 * 100}% - 4px)`;
+      $('cZone').style.top = ((4000 - 1500) / 4000 * 100) + '%'; $('cZone').style.height = (650 / 4000 * 100) + '%';
+      $('cOpen').classList.toggle('on', m.ph === 'fall' && m.alt < 1950); }
+    requestAnimationFrame(mLoop); };
+  requestAnimationFrame(mLoop);
+}
 
 /* ---------- invitation : parallax 3D au doigt ---------- */
 { const w = $('invwrap'), c = $('invite'); let ix = 0, iy = 0, jx = 0, jy = 0, last = 0, down = false;
