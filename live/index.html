@@ -104,7 +104,7 @@ h1{font:400 clamp(22px,5vw,32px)/1.05 Bungee;margin:0;background:linear-gradient
 const CODE = 'OXNARD0112';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const SCR = {sTitle: 'Écran titre', sHub: 'Dossier de mission (QG)', sBrief: 'Briefing', sChute: 'Mission 1 · Chute libre', sTrousse: 'Mission 2 · Trousse de secours', sInf: 'Mission 3 · Infirmerie express', sRes: 'Résultat de mission', sCer: 'Cérémonie du brevet', sLetter: 'Lecture de la lettre', sPhotos: 'Souvenirs (photos)', sGift: 'Récompense'};
+const SCR = {sTitle: 'Écran titre', sHub: 'Dossier de mission (QG)', sBrief: 'Briefing', sChute: 'Mission 1 · Chute libre', sTrousse: 'Mission 2 · Trousse de secours', sInf: 'Mission 3 · Infirmerie express', sRes: 'Résultat de mission', sCer: 'Cérémonie du brevet', sLetter: 'Lecture de la lettre', sPhotos: 'Souvenirs (photos)', sGift: 'Récompense', sDefi: 'Mode Défi (grades)', sDRes: 'Résultat du Défi'};
 const GN = {chute: 'Chute libre', trousse: 'Trousse de secours', inf: 'Infirmerie express'};
 const CARE = {pans: 'pansement', ice: 'glace', cream: 'crème', tab: 'antidouleur', spl: 'attelle'};
 const BIN = {pans: 'Pansements', med: 'Médicaments', ins: 'Instruments'};
@@ -153,6 +153,8 @@ const onMsg = m => { if (!m) return; last = Date.now();
     case 'result': feed((m.ok ? '★ Mission réussie : ' : 'Mission échouée : ') + '<b>' + esc(GN[m.g]) + '</b> · ' + m.score + ' pts · ' + esc(m.txt), m.ok ? 'gold' : 'bad'); break;
     case 'letter': chips([['Ligne', (m.li + 1) + '/' + m.of]]); feed('Lit : « ' + esc(m.txt) + ' »', 'gold'); break;
     case 'photo': chips([['Photo', (m.pi + 1) + '/' + m.of]]); break;
+    case 'dstart': feed('⚡ Lance un Défi : <b>' + esc(GN[m.g]) + '</b>', 'gold'); break;
+    case 'dres': feed('⚡ Défi ' + esc(GN[m.g]) + ' : <b>' + m.pts + ' pts</b>' + (m.rec ? ' · nouveau record !' : '') + ' · total ' + m.xp1 + ' pts', 'gold'); break;
     case 'gift_open': $('gm').style.width = '100%'; feed('🎁 Elle a ouvert le cadeau : l\'invitation au restaurant !', 'gold'); break;
   }
 };
