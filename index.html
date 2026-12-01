@@ -244,6 +244,15 @@ h3{color:var(--gold);text-shadow:0 0 14px #ffc94a88}
 .dgame:active{transform:translateY(4px)}.dgame:focus-visible{outline:3px solid var(--gold);outline-offset:4px}
 .dgame img{width:56px;height:56px;filter:drop-shadow(0 4px 6px #0007)}.dgame .t{font:400 18px Bungee;color:#fff}.dgame .r{font-size:14px;color:var(--dim)}
 .dgame .go{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(#ffa3c4,var(--pink));color:#fff;font-weight:800;box-shadow:0 3px 0 #b83b6a,0 0 16px #ff7aa866}
+.grades{text-align:left;padding:0}.grades summary{cursor:pointer;padding:16px;font-weight:700;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.grades summary::-webkit-details-marker{display:none}.grades summary::after{content:"▾";color:var(--gold);transition:transform .25s}.grades[open] summary::after{transform:rotate(180deg)}
+.grades summary:focus-visible{outline:2px solid var(--gold);outline-offset:-4px;border-radius:22px}
+.grades ol{list-style:none;margin:0;padding:0 12px 12px;display:grid;gap:6px}
+.grades li{display:grid;grid-template-columns:44px 1fr auto;gap:12px;align-items:center;padding:8px 10px;border-radius:14px;background:#ffffff08}
+.grades li img{width:44px;height:44px}.grades li .gn{font-weight:700}.grades li .gs{font-size:13px;color:var(--dim)}
+.grades li .gp{font-weight:800;color:var(--gold);font-variant-numeric:tabular-nums;white-space:nowrap}
+.grades li.lock{opacity:.45}.grades li.lock img{filter:grayscale(1)}
+.grades li.cur{background:#ffc94a1f;box-shadow:inset 0 0 0 1px #ffc94a88,0 0 20px #ffc94a33}
 .promo{position:absolute;inset:0;z-index:72;display:none;place-items:center;padding:24px;background:radial-gradient(circle,#ffc94a33,#000c 70%);backdrop-filter:blur(6px)}
 .promo.on{display:grid}.promo .pin{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;animation:stamp .7s cubic-bezier(.2,1.5,.4,1) both}
 .promo img{width:150px;height:150px;filter:drop-shadow(0 0 30px #ffc94a) drop-shadow(0 12px 14px #000a);animation:floaty 3s ease-in-out infinite}
@@ -377,6 +386,7 @@ html.mirror .cab{pointer-events:none}html.mirror #mute{display:none}
   <h2>Mode Défi</h2>
   <p class="dim">Plus rapide, plus dur, sans pitié. Vitesse de réaction, séries et parties sans faute rapportent des points. Accumule-les pour monter en grade.</p>
   <div class="pan rank" id="rankCard"></div>
+  <details class="pan grades" id="gradesBox"><summary>Voir tous les grades et les points à atteindre</summary><ol id="gradesList"></ol></details>
   <div id="defiList" style="display:flex;flex-direction:column;gap:16px;width:100%"></div>
   <button class="b3 ol" id="defiBack">Retour au QG</button>
 </section>
@@ -936,7 +946,8 @@ const dsave = () => { if (MIRROR) return; try { localStorage.setItem('om-defi', 
 const rankHTML = (xp, from) => { const l = lvlOf(xp), [n, t] = GRADES[l], nx = GRADES[l + 1]; const pct = nx ? (xp - t) / (nx[1] - t) * 100 : 100;
   return `<img src="${insignia(l)}" alt=""><div><div class="rn">${esc(n)}</div><div class="rx">${xp.toLocaleString('fr-FR')} pts${nx ? ` · encore ${(nx[1] - xp).toLocaleString('fr-FR')} pour ${esc(nx[0])}` : ' · grade maximum !'}</div><div class="xp"><i style="width:${from == null ? pct : 0}%" data-w="${pct}"></i></div></div>`; };
 const GN = {chute: 'Chute libre', trousse: 'Trousse de secours', inf: 'Infirmerie express'};
-const renderDefi = (data = DS) => { $('rankCard').innerHTML = rankHTML(data.xp);
+const renderDefi = (data = DS) => { $('rankCard').innerHTML = rankHTML(data.xp); const cl = lvlOf(data.xp);
+  $('gradesList').innerHTML = GRADES.map(([n, t], i) => `<li class="${i === cl ? 'cur' : i > cl ? 'lock' : ''}"><img src="${insignia(i)}" alt=""><span><span class="gn">${esc(n)}</span><br><span class="gs">${i === cl ? 'Ton grade actuel' : i < cl ? 'Atteint ✔' : `Encore ${(t - data.xp).toLocaleString('fr-FR')} pts`}</span></span><span class="gp">${t.toLocaleString('fr-FR')} pts</span></li>`).join('');
   $('defiList').innerHTML = GAMES.map((g, i) => `<button class="dgame" data-g="${i}"><img src="${svg(g.icon)}" alt=""><span><span class="t">${g.t}</span><br><span class="r">Record : ${data.best[g.id] ? data.best[g.id].toLocaleString('fr-FR') + ' pts' : 'aucun'}</span></span><span class="go">▶</span></button>`).join(''); };
 const openDefi = async () => { renderDefi(); LIVE.ev('defi', {xp: DS.xp, best: DS.best}); await show('sDefi'); };
 $('toDefi').addEventListener('click', openDefi); $('toDefiT').addEventListener('click', () => { renderHub(); openDefi(); });
