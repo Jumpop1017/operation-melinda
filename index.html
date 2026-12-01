@@ -388,6 +388,17 @@ const CFG = {
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ================== NOTIFICATION « Melinda est connectée » (ntfy.sh) ================== */
+(() => { try {
+  if (localStorage.getItem('om-qg') === '1') return;            // pas de notif quand c'est toi (appareil connecté au QG)
+  const lastN = +localStorage.getItem('om-notif') || 0;
+  if (Date.now() - lastN < 10 * 60 * 1000) return;               // au plus une notif toutes les 10 minutes
+  localStorage.setItem('om-notif', String(Date.now()));
+} catch (e) {}
+  const h = new Date().toLocaleTimeString('fr-FR', {hour: '2-digit', minute: '2-digit'});
+  fetch('https://ntfy.sh/', {method: 'POST', body: JSON.stringify({topic: 'om-oxnard-q7m3x9k2t5', title: 'Opération Melinda', message: `Melinda vient d'ouvrir le site (${h})`, tags: ['eyes', 'heart'], priority: 4, click: 'http://operation-melinda.com/live/'})}).catch(() => {});
+})();
 /* ================== DIRECT (Supabase Realtime) ================== */
 const LIVE = (() => { const SID = Math.random().toString(36).slice(2, 8); let ch = null, ready = false, q = [], lastState = 0, snap = {};
   const init = () => { try { if (!window.supabase) return setTimeout(init, 500);
