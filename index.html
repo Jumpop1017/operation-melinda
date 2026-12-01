@@ -948,32 +948,39 @@ $('drBack').addEventListener('click', openDefi);
 $('promoOk').addEventListener('click', () => $('promo').classList.remove('on'));
 const avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0;
 const scoreDefi = (g, d) => { const rows = [];
-  if (g === 'chute') { rows.push(['Cœurs attrapés', `${d.hearts} × 20`, d.hearts * 20]);
-    if (!d.dead) { rows.push(['Vies restantes', `${d.lives} × 50`, d.lives * 50]); if (d.lives === 3) rows.push(['Saut sans égratignure', 'aucun orage touché', 200]);
-      const op = {'Parfait !': 100, 'Juste !': 40, 'Trop tôt': 15}[d.qual] || 0; rows.push(['Ouverture du parachute', d.qual.replace(' !', ''), op]);
-      if (d.dalt >= 850 && d.dalt <= 1500) { const prec = Math.round(80 * (1 - Math.abs(d.dalt - 1175) / 325)); rows.push(['Précision d\'ouverture', `${Math.round(d.dalt)} m (idéal 1175 m)`, prec]); } }
-    else rows.push(['Mission interrompue', 'plus de vies', 0]); }
-  else { const per = g === 'trousse' ? 50 : 60, good = d.rt.filter(r => r.good), rts = good.map(r => r.t);
-    rows.push([g === 'trousse' ? 'Objets bien rangés' : 'Patients soignés', `${d.ok}/${d.n} × ${per}`, d.ok * per]);
-    const speed = Math.round(good.reduce((a, r) => a + per * Math.max(0, 1 - r.t / r.lim), 0)); rows.push(['Rapidité de réaction', rts.length ? `moyenne ${avg(rts).toFixed(2).replace('.', ',')} s` : '—', speed]);
-    rows.push(['Meilleure série', `× ${d.best}`, d.best * 15]);
-    if (d.ok === d.n) rows.push(['Sans faute', 'aucune erreur', g === 'trousse' ? 250 : 300]); }
+  if (g === 'chute') { const hits = 3 - d.lives;
+    rows.push(['Cœurs attrapés', `${d.hearts} × 15`, d.hearts * 15]);
+    if (hits) rows.push(['Orages touchés', `${hits} × −80`, hits * -80]);
+    if (d.dead) rows.push(['Parachutiste K.O.', 'plus aucune vie', -200]);
+    else { if (!hits) rows.push(['Saut sans égratignure', 'aucun orage touché', 150]);
+      const op = {'Parfait !': 120, 'Juste !': 30, 'Trop tôt': -40, 'Réserve !': -120}[d.qual] ?? 0; rows.push(['Ouverture du parachute', d.qual.replace(' !', '') + (d.qual === 'Réserve !' ? ' (parachute de secours)' : ''), op]);
+      if (d.qual === 'Parfait !') { const prec = Math.round(60 * (1 - Math.abs(d.dalt - 1175) / 325)); rows.push(['Précision d\'ouverture', `${Math.round(d.dalt)} m (idéal 1175 m)`, prec]); } } }
+  else { const inf = g === 'inf', base = inf ? 25 : 20, sp = inf ? 45 : 40, wrong = inf ? -60 : -50, late = inf ? -70 : -60;
+    const good = d.rt.filter(r => r.good), bad = d.rt.filter(r => !r.good && r.t < r.lim - .05), slow = d.rt.filter(r => !r.good && r.t >= r.lim - .05);
+    rows.push([inf ? 'Bons soins' : 'Objets bien rangés', `${good.length} × ${base}`, good.length * base]);
+    const fast = Math.round(good.reduce((a, r) => a + sp * Math.max(0, 1 - r.t / r.lim), 0)); rows.push(['Rapidité de réaction', good.length ? `moyenne ${avg(good.map(r => r.t)).toFixed(2).replace('.', ',')} s` : '—', fast]);
+    const eclair = good.filter(r => r.t < r.lim * .3).length; if (eclair) rows.push(['Réflexes éclair', `${eclair} réponse(s) en moins de 30 % du temps`, eclair * 15]);
+    if (bad.length) rows.push([inf ? 'Mauvais soins' : 'Mauvaises poches', `${bad.length} × ${wrong}`, bad.length * wrong]);
+    if (slow.length) rows.push(['Trop lente', `${slow.length} × ${late}`, slow.length * late]);
+    if (d.best >= 5) rows.push(['Meilleure série', `× ${d.best}`, d.best * 10]);
+    if (d.ok === d.n) rows.push(['Sans faute', 'aucune erreur', inf ? 250 : 200]); }
   return rows; };
 const defiEnd = async (g, d) => { DEFI = false; const rows = scoreDefi(g, d), pts = rows.reduce((a, r) => a + r[2], 0);
-  const xp0 = DS.xp, rec = pts > (DS.best[g] || 0); DS.xp += pts; DS.plays++; if (rec) DS.best[g] = pts; dsave();
+  const xp0 = DS.xp, rec = pts > 0 && pts > (DS.best[g] || 0); DS.xp = Math.max(0, DS.xp + pts); DS.plays++; if (rec) DS.best[g] = pts; dsave();
   const data = {g, rows, pts, xp0, xp1: DS.xp, rec}; LIVE.ev('dres', data); defiShow(data); };
 const defiShow = async data => { G = GAMES.find(x => x.id === data.g) || G; await show('sDRes');
-  $('drG').textContent = 'Défi · ' + GN[data.g]; $('drTitle').textContent = data.pts >= 900 ? 'Performance d\'élite' : data.pts >= 600 ? 'Très belle mission' : data.pts >= 300 ? 'Mission accomplie' : 'Peut mieux faire, soldat';
-  $('drRec').textContent = ''; $('drRows').innerHTML = data.rows.map(r => `<div class="drow"><span>${esc(r[0])}<small>${esc(r[1])}</small></span><b>+${r[2]}</b></div>`).join('');
+  $('drG').textContent = 'Défi · ' + GN[data.g]; $('drTitle').textContent = data.pts >= 800 ? 'Performance d\'élite' : data.pts >= 450 ? 'Très belle mission' : data.pts >= 150 ? 'Mission accomplie' : data.pts >= 0 ? 'Peut mieux faire, soldat' : 'Points retirés, soldat !'; $('drTitle').style.color = data.pts < 0 ? 'var(--red)' : '';
+  $('drRec').textContent = ''; $('drRows').innerHTML = data.rows.map(r => `<div class="drow"><span>${esc(r[0])}<small>${esc(r[1])}</small></span><b style="${r[2] < 0 ? 'color:var(--red)' : ''}">${r[2] >= 0 ? '+' : '−'}${Math.abs(r[2])}</b></div>`).join('');
   $('drRank').innerHTML = rankHTML(data.xp0, 0); const bar0 = $('drRank').querySelector('.xp i'); requestAnimationFrame(() => bar0.style.width = bar0.dataset.w + '%');
   const rows = [...$('drRows').children]; for (const r of rows) { await sleep(reduce ? 0 : 220); r.classList.add('in'); SFX.tick(); }
   const el = $('drPts'), t0 = performance.now(), D = reduce ? 1 : 1100;
-  await new Promise(res => { let lt = 0; const f = now => { const k = Math.min(1, (now - t0) / D), e = 1 - (1 - k) ** 3; el.textContent = Math.round(data.pts * e).toLocaleString('fr-FR'); if (now - lt > 60) { lt = now; SFX.tick(); } if (k < 1) requestAnimationFrame(f); else res(); }; requestAnimationFrame(f); });
+  await new Promise(res => { let lt = 0; const f = now => { const k = Math.min(1, (now - t0) / D), e = 1 - (1 - k) ** 3; el.textContent = (data.pts < 0 ? '−' : '') + Math.abs(Math.round(data.pts * e)).toLocaleString('fr-FR'); el.style.color = data.pts < 0 ? 'var(--red)' : ''; if (now - lt > 60) { lt = now; SFX.tick(); } if (k < 1) requestAnimationFrame(f); else res(); }; requestAnimationFrame(f); });
   if (data.rec) { $('drRec').textContent = '★ Nouveau record personnel !'; SFX.coin(); burst($('drPts'), 30, ['#ffc94a', '#ffffff']); }
   await sleep(300); $('drRank').innerHTML = rankHTML(data.xp1, 0); const bar = $('drRank').querySelector('.xp i'); bar.style.width = '0%'; requestAnimationFrame(() => requestAnimationFrame(() => bar.style.width = bar.dataset.w + '%'));
   const l0 = lvlOf(data.xp0), l1 = lvlOf(data.xp1);
-  if (l1 > l0) { await sleep(900); $('promoImg').src = insignia(l1); $('promoName').textContent = GRADES[l1][0]; $('promoSub').textContent = l1 === GRADES.length - 1 ? 'Même grade que le Général Oxnard. Respect.' : `Nommée par le Général Oxnard`; $('promo').classList.add('on'); SFX.fanfare(); confettiK(160); buzz(150); }
-  else SFX.win(); };
+  if (l1 > l0) { await sleep(900); $('promo').querySelector('.k').textContent = 'Promotion !'; $('promoOk').textContent = 'À vos ordres !'; $('promoImg').src = insignia(l1); $('promoName').textContent = GRADES[l1][0]; $('promoSub').textContent = l1 === GRADES.length - 1 ? 'Même grade que le Général Oxnard. Respect.' : `Nommée par le Général Oxnard`; $('promo').classList.add('on'); SFX.fanfare(); confettiK(160); buzz(150); }
+  else if (l1 < l0) { await sleep(900); $('promoImg').src = insignia(l1); $('promo').querySelector('.k').textContent = 'Rétrogradation…'; $('promoName').textContent = GRADES[l1][0]; $('promoSub').textContent = 'Le Général Oxnard attend mieux de toi. Reprends du galon !'; $('promoOk').textContent = 'Compris, chef'; $('promo').classList.add('on'); SFX.lose(); buzz(200); }
+  else if (data.pts >= 0) SFX.win(); else SFX.lose(); };
 
 /* ================== MODE MIROIR (vue en direct pour le QG) ================== */
 if (MIRROR) {

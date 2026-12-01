@@ -154,7 +154,7 @@ const onMsg = m => { if (!m) return; last = Date.now();
     case 'letter': chips([['Ligne', (m.li + 1) + '/' + m.of]]); feed('Lit : « ' + esc(m.txt) + ' »', 'gold'); break;
     case 'photo': chips([['Photo', (m.pi + 1) + '/' + m.of]]); break;
     case 'dstart': feed('⚡ Lance un Défi : <b>' + esc(GN[m.g]) + '</b>', 'gold'); break;
-    case 'dres': feed('⚡ Défi ' + esc(GN[m.g]) + ' : <b>' + m.pts + ' pts</b>' + (m.rec ? ' · nouveau record !' : '') + ' · total ' + m.xp1 + ' pts', 'gold'); break;
+    case 'dres': feed('⚡ Défi ' + esc(GN[m.g]) + ' : <b>' + (m.pts > 0 ? '+' : '') + m.pts + ' pts</b>' + (m.rec ? ' · nouveau record !' : '') + ' · total ' + m.xp1 + ' pts', m.pts < 0 ? 'bad' : 'gold'); break;
     case 'gift_open': $('gm').style.width = '100%'; feed('🎁 Elle a ouvert le cadeau : l\'invitation au restaurant !', 'gold'); break;
   }
 };
