@@ -922,7 +922,7 @@ requestAnimationFrame(tLoop);
 
 
 /* ================== MODE DÉFI : points et grades ================== */
-const GRADES = [['Soldat de 2e classe', 0], ['Soldat de 1re classe', 400], ['Caporal', 1000], ['Caporal-chef', 1800], ['Sergent', 2800], ['Sergent-chef', 4000], ['Adjudant', 5500], ['Adjudant-chef', 7300], ['Major', 9400], ['Aspirant', 11800], ['Sous-lieutenant', 14500], ['Lieutenant', 17500], ['Capitaine', 21000], ['Commandant', 25000], ['Lieutenant-colonel', 29500], ['Colonel', 34500], ['Général', 40000]];
+const GRADES = [['Soldat de 2e classe', 0], ['Soldat de 1re classe', 600], ['Caporal', 2100], ['Caporal-chef', 4350], ['Sergent', 7300], ['Sergent-chef', 10850], ['Adjudant', 15100], ['Adjudant-chef', 19900], ['Major', 25350], ['Aspirant', 31300], ['Sous-lieutenant', 37850], ['Lieutenant', 44950], ['Capitaine', 52550], ['Commandant', 60700], ['Lieutenant-colonel', 69350], ['Colonel', 78550], ['Général', 88200]];
 const lvlOf = xp => { let l = 0; GRADES.forEach(([, t], i) => { if (xp >= t) l = i; }); return l; };
 const insignia = l => { const gold = lg('g', '#fff0b8', '#d08c00'), red = lg('r', '#ff6b73', '#a3222a');
   let inner = '';
