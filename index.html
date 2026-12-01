@@ -596,10 +596,10 @@ const renderHub = () => {
   const next = GAMES.find(g => !done.includes(g.id));
   $('missions').innerHTML = GAMES.map((g, i) => { const d = done.includes(g.id), lock = !d && next !== g;
     return `<button class="mis ${d ? 'done' : ''} ${lock ? 'lock' : ''} ${next === g ? 'next' : ''}" data-g="${i}"><img src="${svg(lock ? 'lock' : g.icon)}" alt=""><span><span class="k">${g.n}</span><br><span class="t">${g.t}</span></span><span class="st">${d ? '✔' : lock ? '' : '▶'}</span></button>`; }).join('');
-  $('toCeremony').hidden = done.length < GAMES.length; $('toDefi').hidden = done.length < GAMES.length;
+  $('toCeremony').hidden = done.length < GAMES.length; $('toDefi').hidden = false;
 };
 $('missions').addEventListener('click', e => { const b = e.target.closest('.mis'); if (b) brief(+b.dataset.g); });
-$('toDefiT').hidden = done.length < GAMES.length;
+$('toDefiT').hidden = false;
 $('start').addEventListener('click', () => { A(); SFX.coin(); renderHub(); show('sHub'); });
 $('toCeremony').addEventListener('click', () => ceremony());
 
