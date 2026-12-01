@@ -253,6 +253,15 @@ h3{color:var(--gold);text-shadow:0 0 14px #ffc94a88}
 .grades li .gp{font-weight:800;color:var(--gold);font-variant-numeric:tabular-nums;white-space:nowrap}
 .grades li.lock{opacity:.45}.grades li.lock img{filter:grayscale(1)}
 .grades li.cur{background:#ffc94a1f;box-shadow:inset 0 0 0 1px #ffc94a88,0 0 20px #ffc94a33}
+.board{padding:8px}.board ol{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.board li{display:grid;grid-template-columns:40px 48px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px;border-radius:16px;background:#ffffff08;text-align:left}
+.board li.me{background:#ff7aa81f;box-shadow:inset 0 0 0 1px #ff7aa888,0 0 20px #ff7aa833}
+.board .pos{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:800;background:#ffffff14;color:#fff}
+.board .p1{background:linear-gradient(#fff0b8,#ffc94a);color:#4a2c00;box-shadow:0 0 16px #ffc94a88}.board .p2{background:linear-gradient(#ffffff,#b9c2d6);color:#2b2f3a}.board .p3{background:linear-gradient(#f3c49a,#c27a3e);color:#3b1e08}
+.board li img{width:46px;height:46px;filter:drop-shadow(0 4px 6px #0007)}
+.board .bn{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.board .bg{font-size:13px;color:var(--dim)}
+.board .bp{font-weight:800;color:var(--gold);font-variant-numeric:tabular-nums;white-space:nowrap}
+.board .bempty{display:block;text-align:center;color:var(--dim);padding:18px}
 .promo{position:absolute;inset:0;z-index:72;display:none;place-items:center;padding:24px;background:radial-gradient(circle,#ffc94a33,#000c 70%);backdrop-filter:blur(6px)}
 .promo.on{display:grid}.promo .pin{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;animation:stamp .7s cubic-bezier(.2,1.5,.4,1) both}
 .promo img{width:150px;height:150px;filter:drop-shadow(0 0 30px #ffc94a) drop-shadow(0 12px 14px #000a);animation:floaty 3s ease-in-out infinite}
@@ -388,7 +397,7 @@ html.mirror .cab{pointer-events:none}html.mirror #mute{display:none}
   <div class="pan rank" id="rankCard"></div>
   <details class="pan grades" id="gradesBox"><summary>Voir tous les grades et les points à atteindre</summary><ol id="gradesList"></ol></details>
   <div id="defiList" style="display:flex;flex-direction:column;gap:16px;width:100%"></div>
-  <button class="b3 ol" id="defiBack">Retour au QG</button>
+  <div style="display:flex;gap:14px;flex-wrap:wrap;justify-content:center"><button class="b3 gd" id="toBoard">Classement</button><button class="b3 ol" id="defiBack">Retour au QG</button></div>
 </section>
 
 <section class="scr" id="sDRes">
@@ -402,6 +411,15 @@ html.mirror .cab{pointer-events:none}html.mirror #mute{display:none}
 </section>
 
 <div class="promo" id="promo" role="dialog" aria-live="assertive"><div class="pin"><p class="k">Promotion !</p><img id="promoImg" alt=""><p class="nm" id="promoName"></p><p class="dim" id="promoSub"></p><button class="b3 gd" id="promoOk">À vos ordres !</button></div></div>
+
+<section class="scr" id="sBoard">
+  <h2>Classement</h2>
+  <p class="dim">Les meilleurs soldats du Mode Défi</p>
+  <div class="pan board"><ol id="boardList"><li class="bempty">Chargement…</li></ol></div>
+  <div style="display:flex;gap:14px;flex-wrap:wrap;justify-content:center"><button class="b3 ol" id="boardName">Changer mon nom</button><button class="b3 ol" id="boardBack">Mode Défi</button></div>
+</section>
+
+<div class="promo" id="nameBox" role="dialog" aria-labelledby="nameT"><form class="pin" id="nameForm" style="width:min(340px,100%)"><p class="k" id="nameT">Ton nom de soldat</p><p class="dim">Il s'affichera dans le classement, à côté de ton grade.</p><input id="nameIn" maxlength="20" autocomplete="off" placeholder="Ex. Melinda" aria-label="Nom de soldat" style="font:600 20px Rubik;padding:14px;border-radius:16px;border:1px solid #ffffff30;background:#ffffff12;color:#fff;text-align:center;width:100%"><p class="dim" id="nameErr" style="color:var(--red);min-height:1.2em"></p><button class="b3 gd" type="submit">Valider</button></form></div>
 
 <div id="count"></div>
 <canvas id="fxc"></canvas>
@@ -453,6 +471,7 @@ if (MIRROR) document.documentElement.classList.add('mirror');
 const LIVE = (() => { const SID = Math.random().toString(36).slice(2, 8); let ch = null, ready = false, q = [], lastState = 0, snap = {};
   const init = () => { try { if (!window.supabase) return setTimeout(init, 500);
       const sb = window.supabase.createClient('https://jewdkfzkfbwlxnexiwlz.supabase.co', 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Impld2RrZnprZmJ3bHhuZXhpd2x6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYxNTMwODcsImV4cCI6MjExMTcyOTA4N30.pklP5n7BHm2RAjJdqoJF05EXSR9oyUgHByIsOwqgUWQ');
+      window.__sb = sb;
       ch = sb.channel('om-live-0112', {config: {broadcast: {self: false, ack: false}}});
       if (MIRROR) { ch.on('broadcast', {event: 'm'}, ({payload}) => { try { window.__mirror && window.__mirror(payload); } catch (e) {} }); ch.subscribe(); return; }
       ch.on('broadcast', {event: 'spy'}, ({payload}) => { if (payload && payload.t === 'hello') ev('snapshot', snap); if (payload && 'visible' in payload) { const w = document.getElementById('watch'); if (w) w.classList.toggle('on', !!payload.visible); } });
@@ -953,7 +972,7 @@ const openDefi = async () => { renderDefi(); LIVE.ev('defi', {xp: DS.xp, best: D
 $('toDefi').addEventListener('click', openDefi); $('toDefiT').addEventListener('click', () => { renderHub(); openDefi(); });
 $('defiBack').addEventListener('click', () => { renderHub(); show('sHub'); });
 $('defiList').addEventListener('click', e => { const b = e.target.closest('.dgame'); if (b) defiLaunch(+b.dataset.g); });
-const defiLaunch = async i => { G = GAMES[i]; DEFI = true; LIVE.ev('dstart', {g: G.id}); await show(G.scr); await countdown(); ({chute: playChute, trousse: playTrousse, inf: playInf})[G.id](); };
+const defiLaunch = async i => { if (!ME.name && !MIRROR) await askName(); G = GAMES[i]; DEFI = true; LIVE.ev('dstart', {g: G.id}); await show(G.scr); await countdown(); ({chute: playChute, trousse: playTrousse, inf: playInf})[G.id](); };
 $('drAgain').addEventListener('click', () => defiLaunch(GAMES.indexOf(G)));
 $('drBack').addEventListener('click', openDefi);
 $('promoOk').addEventListener('click', () => $('promo').classList.remove('on'));
@@ -978,7 +997,7 @@ const scoreDefi = (g, d) => { const rows = [];
   return rows; };
 const defiEnd = async (g, d) => { DEFI = false; const rows = scoreDefi(g, d), pts = rows.reduce((a, r) => a + r[2], 0);
   const xp0 = DS.xp, rec = pts > 0 && pts > (DS.best[g] || 0); DS.xp = Math.max(0, DS.xp + pts); DS.plays++; if (rec) DS.best[g] = pts; dsave();
-  const data = {g, rows, pts, xp0, xp1: DS.xp, rec}; LIVE.ev('dres', data); defiShow(data); };
+  const data = {g, rows, pts, xp0, xp1: DS.xp, rec}; LIVE.ev('dres', data); defiShow(data); pushScore(); };
 const defiShow = async data => { G = GAMES.find(x => x.id === data.g) || G; await show('sDRes');
   $('drG').textContent = 'Défi · ' + GN[data.g]; $('drTitle').textContent = data.pts >= 800 ? 'Performance d\'élite' : data.pts >= 450 ? 'Très belle mission' : data.pts >= 150 ? 'Mission accomplie' : data.pts >= 0 ? 'Peut mieux faire, soldat' : 'Points retirés, soldat !'; $('drTitle').style.color = data.pts < 0 ? 'var(--red)' : '';
   $('drRec').textContent = ''; $('drRows').innerHTML = data.rows.map(r => `<div class="drow"><span>${esc(r[0])}<small>${esc(r[1])}</small></span><b style="${r[2] < 0 ? 'color:var(--red)' : ''}">${r[2] >= 0 ? '+' : '−'}${Math.abs(r[2])}</b></div>`).join('');
@@ -992,6 +1011,28 @@ const defiShow = async data => { G = GAMES.find(x => x.id === data.g) || G; awai
   if (l1 > l0) { await sleep(900); $('promo').querySelector('.k').textContent = 'Promotion !'; $('promoOk').textContent = 'À vos ordres !'; $('promoImg').src = insignia(l1); $('promoName').textContent = GRADES[l1][0]; $('promoSub').textContent = l1 === GRADES.length - 1 ? 'Même grade que le Général Oxnard. Respect.' : `Nommée par le Général Oxnard`; $('promo').classList.add('on'); SFX.fanfare(); confettiK(160); buzz(150); }
   else if (l1 < l0) { await sleep(900); $('promoImg').src = insignia(l1); $('promo').querySelector('.k').textContent = 'Rétrogradation…'; $('promoName').textContent = GRADES[l1][0]; $('promoSub').textContent = 'Le Général Oxnard attend mieux de toi. Reprends du galon !'; $('promoOk').textContent = 'Compris, chef'; $('promo').classList.add('on'); SFX.lose(); buzz(200); }
   else if (data.pts >= 0) SFX.win(); else SFX.lose(); };
+
+
+/* ================== CLASSEMENT (Supabase) ================== */
+const ME = (() => { let m = {}; try { m = JSON.parse(localStorage.getItem('om-me') || '{}'); } catch (e) {}
+  if (!m.id) { const r = () => Math.random().toString(16).slice(2); m.id = (crypto.randomUUID ? crypto.randomUUID() : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, c => (c ^ Math.random() * 16 >> c / 4).toString(16))); m.token = r() + r() + r(); }
+  return m; })();
+const meSave = () => { if (MIRROR) return; try { localStorage.setItem('om-me', JSON.stringify(ME)); } catch (e) {} };
+const sbReady = () => new Promise(res => { const t0 = Date.now(); const k = () => window.__sb ? res(window.__sb) : Date.now() - t0 > 8000 ? res(null) : setTimeout(k, 200); k(); });
+const pushScore = async () => { if (MIRROR || !ME.name) return; const sb = await sbReady(); if (!sb) return;
+  try { await sb.rpc('submit_score', {p_id: ME.id, p_token: ME.token, p_name: ME.name, p_xp: DS.xp, p_best: DS.best, p_plays: DS.plays}); } catch (e) {} };
+const askName = () => new Promise(res => { const box = $('nameBox'); $('nameIn').value = ME.name || ''; $('nameErr').textContent = ''; box.classList.add('on'); setTimeout(() => $('nameIn').focus(), 100);
+  $('nameForm').onsubmit = e => { e.preventDefault(); const v = $('nameIn').value.trim().replace(/\s+/g, ' ').slice(0, 20); if (!v) { $('nameErr').textContent = 'Choisis un nom'; return; }
+    ME.name = v; meSave(); box.classList.remove('on'); SFX.ok(); pushScore(); res(v); }; });
+const loadBoard = async () => { const L = $('boardList'); L.innerHTML = '<li class="bempty">Chargement…</li>'; const sb = await sbReady();
+  if (!sb) { L.innerHTML = '<li class="bempty">Classement indisponible pour le moment.</li>'; return; }
+  try { const {data, error} = await sb.from('leaderboard').select('id,name,xp').order('xp', {ascending: false}).limit(50); if (error) throw error;
+    if (!data.length) { L.innerHTML = '<li class="bempty">Personne n\'est encore classé. Joue un Défi pour ouvrir le bal !</li>'; return; }
+    L.innerHTML = data.map((r, i) => { const l = lvlOf(r.xp); return `<li class="${r.id === ME.id ? 'me' : ''}"><span class="pos ${i < 3 ? 'p' + (i + 1) : ''}">${i + 1}</span><img src="${insignia(l)}" alt=""><span><span class="bn" style="display:block">${esc(r.name)}${r.id === ME.id ? ' (toi)' : ''}</span><span class="bg">${esc(GRADES[l][0])}</span></span><span class="bp">${r.xp.toLocaleString('fr-FR')} pts</span></li>`; }).join('');
+  } catch (e) { L.innerHTML = '<li class="bempty">Classement indisponible pour le moment.</li>'; } };
+$('toBoard').addEventListener('click', async () => { await show('sBoard'); loadBoard(); });
+$('boardBack').addEventListener('click', openDefi);
+$('boardName').addEventListener('click', async () => { await askName(); setTimeout(loadBoard, 600); });
 
 /* ================== MODE MIROIR (vue en direct pour le QG) ================== */
 if (MIRROR) {
@@ -1009,6 +1050,7 @@ if (MIRROR) {
         if (m.scr === 'sChute') { mst = null; $('cOpen').classList.remove('on'); }
         if (m.scr === 'sTrousse') { $('tS').textContent = 0; } if (m.scr === 'sInf') { $('iS').textContent = 0; $('iBub').textContent = ''; }
         if (m.scr === 'sDefi' || m.scr === 'sDRes') break;
+        if (m.scr === 'sBoard') { show('sBoard'); loadBoard(); break; }
         show(m.scr); break;
       case 'state': if (m.g === 'chute') mst = m; else if (m.g === 'gift') { gP = m.p; setMeter(); } break;
       case 'storm': { const st = $('cStage'); shake(st); const h = $('cHurt'); h.classList.add('on'); setTimeout(() => h.classList.remove('on'), 60); break; }
