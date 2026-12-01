@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>QG · Suivi en direct</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js" defer></script>
+<style>
+:root{color-scheme:dark;--gold:#ffc94a;--pink:#ff7aa8;--red:#ff4d57;--ok:#4cd07a;--sand:#f1e6c8;--dim:#b9b597}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;min-height:100%}
+body{background:#07090a;color:#fff;font:16px/1.45 Rubik,system-ui,sans-serif;overflow-x:clip}
+.amb{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.amb b{position:absolute;border-radius:50%;filter:blur(70px);opacity:.5;mix-blend-mode:screen}
+.amb b:nth-child(1){width:60vw;height:40vh;left:-15vw;top:-10vh;background:#ffc94a55}
+.amb b:nth-child(2){width:60vw;height:45vh;right:-20vw;top:30vh;background:#ff7aa844}
+.amb b:nth-child(3){width:70vw;height:40vh;left:0;bottom:-15vh;background:#7d8f4555}
+main{position:relative;max-width:980px;margin:0 auto;padding:22px 16px 40px;display:grid;gap:16px}
+h1{font:400 clamp(22px,5vw,32px)/1.05 Bungee;margin:0;background:linear-gradient(#fff6dc,#ffc94a 60%,#ff9a8a);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 0 16px #ffc94a77)}
+.glass{background:rgba(255,255,255,.07);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid rgba(255,255,255,.13);box-shadow:0 18px 40px #0007,inset 0 1px 0 #ffffff26;border-radius:22px;padding:16px}
+.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+.status{display:flex;align-items:center;gap:8px;font-weight:700}
+.dot{width:10px;height:10px;border-radius:50%;background:#666}
+.dot.on{background:var(--ok);box-shadow:0 0 12px var(--ok);animation:pulse 1.4s infinite}
+@keyframes pulse{50%{opacity:.4}}
+.grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:16px}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
+.scr{font:400 clamp(20px,4.5vw,28px)/1.1 Bungee;color:var(--sand)}
+.k{font-size:13px;color:var(--dim)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.chip{padding:7px 12px;border-radius:999px;background:#0005;box-shadow:inset 0 1px 0 #fff1;font-weight:800;white-space:nowrap}
+.chip b{color:var(--gold)}
+.badges{display:flex;gap:8px;margin-top:12px}
+.badges span{padding:6px 10px;border-radius:999px;font-size:13px;background:#ffffff12;color:var(--dim)}
+.badges span.got{background:#ffc94a22;color:var(--gold);box-shadow:0 0 14px #ffc94a44}
+.mirror{position:relative;margin-top:14px;border-radius:18px;overflow:hidden;background:#0a0d10;border:1px solid #ffffff1f;aspect-ratio:9/14;max-height:62vh;width:100%;display:grid;place-items:center}
+.mirror canvas{position:absolute;inset:0;width:100%;height:100%}
+.mirror .msg{position:relative;color:var(--dim);text-align:center;padding:20px}
+.meter{height:14px;border-radius:999px;background:#0006;overflow:hidden;margin-top:10px}
+.meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--gold),var(--pink));box-shadow:0 0 14px var(--pink);transition:width .2s}
+.feed{list-style:none;margin:0;padding:0;display:grid;gap:8px;max-height:70vh;overflow:auto}
+.feed li{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:start;padding:10px 12px;border-radius:14px;background:#ffffff0b;animation:in .35s ease both}
+@keyframes in{from{opacity:0;transform:translateY(-6px)}}
+.feed time{font-size:12px;color:var(--dim);padding-top:2px;font-variant-numeric:tabular-nums}
+.feed .good{color:var(--ok)}.feed .bad{color:var(--red)}.feed .gold{color:var(--gold)}
+.sw{display:flex;align-items:center;gap:10px;cursor:pointer;font-weight:600}
+.sw input{appearance:none;width:46px;height:28px;border-radius:999px;background:#ffffff22;position:relative;cursor:pointer;transition:background .2s}
+.sw input::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .2s}
+.sw input:checked{background:var(--pink)}.sw input:checked::after{transform:translateX(18px)}
+.sw input:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+.gate{position:fixed;inset:0;display:grid;place-items:center;padding:20px;z-index:10;background:#07090af2}
+.gate form{display:grid;gap:12px;width:min(340px,100%);text-align:center}
+.gate input{font:600 20px Rubik;padding:14px;border-radius:16px;border:1px solid #ffffff30;background:#ffffff10;color:#fff;text-align:center;letter-spacing:2px}
+.btn{font:800 17px Rubik;color:#4a2c00;padding:14px;border:0;border-radius:16px;cursor:pointer;background:linear-gradient(#fff0b8,#ffc94a);box-shadow:0 5px 0 #b9831a,0 0 24px #ffc94a55}
+.btn:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.err{color:var(--red);min-height:1.4em;margin:0}
+</style>
+</head>
+<body>
+<div class="amb"><b></b><b></b><b></b></div>
+
+<div class="gate" id="gate">
+  <form id="gf">
+    <h1>QG du Général Oxnard</h1>
+    <p class="k">Code d'accès au suivi en direct</p>
+    <input id="code" type="password" inputmode="text" autocomplete="off" aria-label="Code d'accès">
+    <button class="btn" type="submit">Entrer</button>
+    <p class="err" id="err" aria-live="polite"></p>
+  </form>
+</div>
+
+<main id="app" hidden>
+  <div class="top">
+    <h1>Suivi de mission en direct</h1>
+    <div class="status"><span class="dot" id="dot"></span><span id="stat">En attente de l'agent Melinda…</span></div>
+  </div>
+  <div class="grid">
+    <section class="glass">
+      <div class="k">Écran actuel</div>
+      <div class="scr" id="scr">—</div>
+      <div class="chips" id="chips"></div>
+      <div class="badges" id="badges"></div>
+      <div class="mirror" id="mirror"><canvas id="cv"></canvas><div class="msg" id="mmsg">La vue en direct s'affiche pendant la chute libre.</div></div>
+      <div id="giftBox" hidden><div class="k" style="margin-top:12px">Secousse du cadeau</div><div class="meter"><i id="gm"></i></div></div>
+    </section>
+    <section class="glass">
+      <div class="top" style="margin-bottom:12px">
+        <strong>Fil de la mission</strong>
+        <label class="sw"><input type="checkbox" id="vis"> Lui montrer que je regarde</label>
+      </div>
+      <ol class="feed" id="feed"></ol>
+    </section>
+  </div>
+</main>
+
+<script>
+{
+const CODE = 'OXNARD0112';
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const SCR = {sTitle: 'Écran titre', sHub: 'Dossier de mission (QG)', sBrief: 'Briefing', sChute: 'Mission 1 · Chute libre', sTrousse: 'Mission 2 · Trousse de secours', sInf: 'Mission 3 · Infirmerie express', sRes: 'Résultat de mission', sCer: 'Cérémonie du brevet', sLetter: 'Lecture de la lettre', sPhotos: 'Souvenirs (photos)', sGift: 'Récompense'};
+const GN = {chute: 'Chute libre', trousse: 'Trousse de secours', inf: 'Infirmerie express'};
+const CARE = {pans: 'pansement', ice: 'glace', cream: 'crème', tab: 'antidouleur', spl: 'attelle'};
+const BIN = {pans: 'Pansements', med: 'Médicaments', ins: 'Instruments'};
+let last = 0, chans = null, st = null, scr = null;
+
+const start = () => {
+  $('gate').remove(); $('app').hidden = false;
+  try { localStorage.setItem('om-qg', '1'); } catch (e) {}
+  const boot = () => { if (!window.supabase) return setTimeout(boot, 300);
+    const sb = window.supabase.createClient('https://jewdkfzkfbwlxnexiwlz.supabase.co', 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Impld2RrZnprZmJ3bHhuZXhpd2x6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYxNTMwODcsImV4cCI6MjExMTcyOTA4N30.pklP5n7BHm2RAjJdqoJF05EXSR9oyUgHByIsOwqgUWQ');
+    chans = sb.channel('om-live-0112', {config: {broadcast: {self: false}}});
+    chans.on('broadcast', {event: 'm'}, ({payload}) => onMsg(payload));
+    chans.subscribe(s => { if (s === 'SUBSCRIBED') { spy({t: 'hello'}); spy({visible: $('vis').checked}); } });
+  };
+  boot();
+  setInterval(() => { const on = Date.now() - last < 7000; $('dot').classList.toggle('on', on); $('stat').textContent = on ? 'Melinda est en ligne' : last ? 'Hors ligne (dernier signal ' + new Date(last).toLocaleTimeString('fr-FR', {hour: '2-digit', minute: '2-digit'}) + ')' : "En attente de l'agent Melinda…"; }, 1000);
+};
+const spy = p => { try { chans && chans.send({type: 'broadcast', event: 'spy', payload: p}); } catch (e) {} };
+$('vis').addEventListener('change', () => { spy({visible: $('vis').checked}); try { localStorage.setItem('om-vis', $('vis').checked ? '1' : '0'); } catch (e) {} });
+try { $('vis').checked = localStorage.getItem('om-vis') === '1'; } catch (e) {}
+
+$('gf').addEventListener('submit', e => { e.preventDefault(); if ($('code').value.trim().toUpperCase() === CODE) start(); else { $('err').textContent = 'Code incorrect'; $('code').value = ''; } });
+try { if (localStorage.getItem('om-qg') === '1') start(); } catch (e) {}
+
+const feed = (html, cls = '') => { const li = document.createElement('li'); li.innerHTML = `<time>${new Date().toLocaleTimeString('fr-FR')}</time><span class="${cls}">${html}</span>`; const f = $('feed'); f.prepend(li); while (f.children.length > 80) f.lastChild.remove(); };
+const chips = arr => { $('chips').innerHTML = arr.map(([k, v]) => `<span class="chip">${esc(k)} <b>${esc(v)}</b></span>`).join(''); };
+const badges = done => { $('badges').innerHTML = ['chute', 'trousse', 'inf'].map(g => `<span class="${(done || []).includes(g) ? 'got' : ''}">${(done || []).includes(g) ? '★ ' : ''}${GN[g]}</span>`).join(''); };
+badges([]);
+const setScr = id => { if (!id || id === scr) return; scr = id; $('scr').textContent = SCR[id] || id; $('giftBox').hidden = id !== 'sGift'; if (id !== 'sChute') { st = null; $('mmsg').hidden = false; } chips([]); };
+
+const onMsg = m => { if (!m) return; last = Date.now();
+  switch (m.type) {
+    case 'hello': case 'snapshot': feed('Melinda a ouvert le site', 'gold'); setScr(m.scr); if (m.done) badges(m.done); break;
+    case 'beat': setScr(m.scr); break;
+    case 'screen': setScr(m.scr); if (m.done) badges(m.done); if (!['sBrief', 'sRes'].includes(m.scr)) feed('→ ' + esc(SCR[m.scr] || m.scr)); break;
+    case 'brief': feed('Lit le briefing : <b>' + esc(GN[m.g]) + '</b>'); break;
+    case 'state': if (m.g === 'chute') { st = m; $('mmsg').hidden = true; chips([['Altitude', m.alt + ' m'], ['Cœurs', m.h + '/12'], ['Vies', '♥'.repeat(Math.max(0, m.l))], ['Phase', {fall: 'chute', canopy: 'voile ouverte', land: 'atterrissage', dead: 'K.O.'}[m.ph] || m.ph]]); }
+      else if (m.g === 'gift') { $('gm').style.width = Math.round(m.p * 100) + '%'; } break;
+    case 'heart': if (m.n % 3 === 0) feed('♥ ' + m.n + ' cœurs attrapés', 'good'); break;
+    case 'storm': feed('⚡ Orage touché, plus que ' + m.lives + ' vie(s)', 'bad'); break;
+    case 'deploy': feed('Parachute ouvert à ' + m.alt + ' m : <b>' + esc(m.q) + '</b>', m.q === 'Parfait !' ? 'good' : 'gold'); break;
+    case 'item': chips([['Objet', m.n + '/' + m.of], ['Bien rangés', m.ok]]); break;
+    case 'pick': feed((m.good ? '✔ ' : '✘ ') + esc(m.name) + ' → ' + esc(BIN[m.bin] || m.bin), m.good ? 'good' : 'bad'); chips([['Bien rangés', m.ok]]); break;
+    case 'patient': chips([['Patient', m.n + '/' + m.of], ['Soignés', m.ok]]); feed('Patient ' + m.n + ' : « ' + esc(m.txt) + ' »'); break;
+    case 'care': feed((m.good ? '✔ Soin : ' : '✘ Soin : ') + esc(CARE[m.care] || m.care), m.good ? 'good' : 'bad'); break;
+    case 'result': feed((m.ok ? '★ Mission réussie : ' : 'Mission échouée : ') + '<b>' + esc(GN[m.g]) + '</b> · ' + m.score + ' pts · ' + esc(m.txt), m.ok ? 'gold' : 'bad'); break;
+    case 'letter': chips([['Ligne', (m.li + 1) + '/' + m.of]]); feed('Lit : « ' + esc(m.txt) + ' »', 'gold'); break;
+    case 'photo': chips([['Photo', (m.pi + 1) + '/' + m.of]]); break;
+    case 'gift_open': $('gm').style.width = '100%'; feed('🎁 Elle a ouvert le cadeau : l\'invitation au restaurant !', 'gold'); break;
+  }
+};
+
+/* mini vue de la chute */
+const cv = $('cv'), cx = cv.getContext('2d');
+const heart = (x, y, s) => { cx.beginPath(); cx.moveTo(x, y + s * .3); cx.bezierCurveTo(x, y, x - s * .5, y, x - s * .5, y + s * .3); cx.bezierCurveTo(x - s * .5, y + s * .6, x, y + s * .8, x, y + s); cx.bezierCurveTo(x, y + s * .8, x + s * .5, y + s * .6, x + s * .5, y + s * .3); cx.bezierCurveTo(x + s * .5, y, x, y, x, y + s * .3); cx.fill(); };
+const draw = () => { const d = Math.min(devicePixelRatio || 1, 2), W = Math.round(cv.clientWidth * d), H = Math.round(cv.clientHeight * d); if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+  cx.clearRect(0, 0, W, H);
+  if (st && scr === 'sChute') { const t = Math.max(0, Math.min(1, st.alt / 4000)); const g = cx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, `hsl(212,70%,${36 + (1 - t) * 22}%)`); g.addColorStop(1, `hsl(205,75%,${66 + (1 - t) * 18}%)`); cx.fillStyle = g; cx.fillRect(0, 0, W, H);
+    const s = W / 360;
+    if (st.ph !== 'fall') { cx.fillStyle = '#7d8f45'; cx.fillRect(0, H * .82, W, H); }
+    for (const [k, x, y] of st.o || []) { if (k === 1) { cx.fillStyle = '#ff7aa8'; heart(x * W, y * H - 14 * s, 28 * s); } else { cx.fillStyle = '#5a5f78'; cx.beginPath(); cx.ellipse(x * W, y * H, 46 * s, 22 * s, 0, 0, 7); cx.fill(); cx.fillStyle = '#ffe27a'; cx.fillRect(x * W - 2 * s, y * H + 10 * s, 4 * s, 14 * s); } }
+    const px = st.x * W, py = st.y * H;
+    if (st.ph === 'canopy' || st.ph === 'land') { cx.fillStyle = '#ff4d57'; cx.beginPath(); cx.ellipse(px, py - 70 * s, 70 * s, 18 * s, 0, Math.PI, 0); cx.fill(); cx.strokeStyle = '#fff9'; cx.lineWidth = 1.5 * s; cx.beginPath(); cx.moveTo(px - 60 * s, py - 70 * s); cx.lineTo(px, py); cx.lineTo(px + 60 * s, py - 70 * s); cx.stroke(); }
+    cx.fillStyle = '#5b6b2f'; cx.beginPath(); cx.arc(px, py, 18 * s, 0, 7); cx.fill(); cx.fillStyle = '#e0343c'; cx.beginPath(); cx.arc(px, py - 14 * s, 11 * s, 0, 7); cx.fill();
+    cx.fillStyle = '#fff'; cx.font = `700 ${14 * s}px Rubik`; cx.fillText(st.alt + ' m', 12 * s, 24 * s); }
+  requestAnimationFrame(draw); };
+requestAnimationFrame(draw);
+}
+</script>
+</body>
+</html>

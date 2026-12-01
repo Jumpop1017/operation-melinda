@@ -231,11 +231,15 @@ h3{color:var(--gold);text-shadow:0 0 14px #ffc94a88}
 #mute{background:rgba(255,255,255,.08);backdrop-filter:blur(12px);color:#fff}
 #count{background:radial-gradient(circle,#0007,#0000 70%);backdrop-filter:blur(3px)}
 #count span{text-shadow:0 0 30px #ffc94a,0 4px 0 #b57500,0 12px 20px #000a}
+.watch{position:absolute;z-index:86;top:12px;left:12px;display:none;align-items:center;gap:8px;padding:8px 12px;border-radius:999px;font:600 13px Rubik;color:#fff;background:rgba(255,255,255,.1);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.18);box-shadow:0 0 20px #ffc94a44}
+.watch.on{display:flex;animation:stamp .5s cubic-bezier(.2,1.5,.4,1) both}.watch i{width:8px;height:8px;border-radius:50%;background:#ff4d57;box-shadow:0 0 10px #ff4d57;animation:breath 1.2s infinite}
 </style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js" defer></script>
 </head>
 <body>
 <div class="cab" id="cab">
 <div class="amb"><b></b><b></b><b></b></div><canvas id="abk"></canvas><div class="vig"></div>
+<div class="watch" id="watch"><i></i>Le Général Oxnard observe la mission</div>
 <button id="mute" aria-label="Couper le son">♪</button>
 
 <section class="scr on" id="sTitle">
@@ -384,6 +388,22 @@ const CFG = {
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+/* ================== DIRECT (Supabase Realtime) ================== */
+const LIVE = (() => { const SID = Math.random().toString(36).slice(2, 8); let ch = null, ready = false, q = [], lastState = 0, snap = {};
+  const init = () => { try { if (!window.supabase) return setTimeout(init, 500);
+      const sb = window.supabase.createClient('https://jewdkfzkfbwlxnexiwlz.supabase.co', 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Impld2RrZnprZmJ3bHhuZXhpd2x6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYxNTMwODcsImV4cCI6MjExMTcyOTA4N30.pklP5n7BHm2RAjJdqoJF05EXSR9oyUgHByIsOwqgUWQ');
+      ch = sb.channel('om-live-0112', {config: {broadcast: {self: false, ack: false}}});
+      ch.on('broadcast', {event: 'spy'}, ({payload}) => { if (payload && payload.t === 'hello') ev('snapshot', snap); if (payload && 'visible' in payload) { const w = document.getElementById('watch'); if (w) w.classList.toggle('on', !!payload.visible); } });
+      ch.subscribe(st => { if (st === 'SUBSCRIBED') { ready = true; q.splice(0).forEach(m => ch.send(m)); ev('hello', snap); } });
+      setInterval(() => ev('beat', {scr: snap.scr}), 3000);
+    } catch (e) {} };
+  const ev = (type, data = {}) => { const m = {type: 'broadcast', event: 'm', payload: {sid: SID, t: Date.now(), type, ...data}}; try { if (ready) ch.send(m); else if (q.length < 30) q.push(m); } catch (e) {} };
+  const state = data => { const now = performance.now(); if (now - lastState < 100) return; lastState = now; ev('state', data); };
+  const set = (k, v) => { snap[k] = v; };
+  setTimeout(init, 0);
+  return {ev, state, set};
+})();
+
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const rnd = (a, b) => a + Math.random() * (b - a);
 const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -504,7 +524,7 @@ const confettiK = n => { _c(n); kick(); }, burst = (el, n, cols) => { _b(el, n, 
 
 /* ================== NAVIGATION ================== */
 let cur = 'sTitle';
-const show = async id => { const a = $(cur), b = $(id); if (a === b) return; SFX.whoosh(); a.classList.add('leave'); a.classList.remove('on'); await sleep(reduce ? 0 : 220); a.classList.remove('leave'); b.classList.add('on'); b.scrollTop = 0; cur = id; musicFor(id); };
+const show = async id => { const a = $(cur), b = $(id); if (a === b) return; SFX.whoosh(); a.classList.add('leave'); a.classList.remove('on'); await sleep(reduce ? 0 : 220); a.classList.remove('leave'); b.classList.add('on'); b.scrollTop = 0; cur = id; musicFor(id); LIVE.set('scr', id); LIVE.set('done', done.slice()); LIVE.ev('screen', {scr: id, done}); };
 document.addEventListener('pointerdown', e => { if (e.target.closest('.b3,.mis')) { A(); SFX.sel(); } }, true);
 
 /* ================== PROGRESSION ================== */
@@ -532,7 +552,7 @@ $('toCeremony').addEventListener('click', () => ceremony());
 
 /* ================== BRIEFING ================== */
 let G = null;
-const brief = i => { G = GAMES[i]; $('bNum').textContent = G.n; $('bTitle').textContent = G.t; $('bImg').src = svg(G.icon); $('bTxt').innerHTML = G.brief; show('sBrief'); };
+const brief = i => { G = GAMES[i]; LIVE.set('g', G.id); LIVE.ev('brief', {g: G.id}); $('bNum').textContent = G.n; $('bTitle').textContent = G.t; $('bImg').src = svg(G.icon); $('bTxt').innerHTML = G.brief; show('sBrief'); };
 $('bBack').addEventListener('click', () => { renderHub(); show('sHub'); });
 const launch = async () => { await show(G.scr); await countdown(); ({chute: playChute, trousse: playTrousse, inf: playInf})[G.id](); };
 $('bGo').addEventListener('click', launch);
@@ -592,7 +612,7 @@ const playChute = () => {
   addEventListener('keydown', key);
   const ob = $('cOpen'); ob.classList.remove('on');
   ob.onclick = () => { if (st.phase !== 'fall') return; deploy(st.alt > ZONE[0] ? 'Trop tôt' : st.alt >= ZONE[1] ? 'Parfait !' : 'Juste !'); };
-  const deploy = q => { st.phase = 'canopy'; st.qual = q; st.bonus = q === 'Parfait !' ? 60 : q === 'Juste !' ? 20 : q === 'Trop tôt' ? 10 : 0; ob.classList.remove('on'); SFX.open(); buzz(80);
+  const deploy = q => { LIVE.ev('deploy', {q, alt: Math.round(st.alt)}); st.phase = 'canopy'; st.qual = q; st.bonus = q === 'Parfait !' ? 60 : q === 'Juste !' ? 20 : q === 'Trop tôt' ? 10 : 0; ob.classList.remove('on'); SFX.open(); buzz(80);
     popTxt(stage, q, stage.clientWidth / 2 - 60, stage.clientHeight * .45, q === 'Parfait !' ? '#4cd07a' : q === 'Réserve !' ? '#ff4d57' : undefined); st.t = 0; };
   let last = performance.now(), windT = 0;
   const frame = now => { if (chute !== st) return; const dt = Math.min(.04, (now - last) / 1000); last = now; st.t += dt;
@@ -609,8 +629,8 @@ const playChute = () => {
     else if (st.phase === 'land' && st.t > 1.1 && !st.end) { st.end = true; finish(); }
     for (const o of st.objs) { o.y -= (st.phase === 'fall' ? o.v : o.v * 1.8) * dt;
       if (!o.hit && st.phase === 'fall') { const dx = o.x - st.x, dy = o.y - st.py;
-        if (o.k === 'heart' && Math.abs(dx) < 34 * S && Math.abs(dy) < 34 * S) { o.hit = true; st.hearts++; SFX.coin(); popTxt(stage, '+1 ♥', o.x / D - 20, o.y / D - 30, '#ff7aa8'); }
-        else if (o.k === 'storm' && Math.abs(dx) < 46 * S && Math.abs(dy) < 26 * S && st.inv <= 0) { o.hit = true; st.lives--; st.inv = 1.3; SFX.hurt(); buzz(150); shake(stage); const h = $('cHurt'); h.classList.add('on'); setTimeout(() => h.classList.remove('on'), 60);
+        if (o.k === 'heart' && Math.abs(dx) < 34 * S && Math.abs(dy) < 34 * S) { o.hit = true; st.hearts++; LIVE.ev('heart', {n: st.hearts}); SFX.coin(); popTxt(stage, '+1 ♥', o.x / D - 20, o.y / D - 30, '#ff7aa8'); }
+        else if (o.k === 'storm' && Math.abs(dx) < 46 * S && Math.abs(dy) < 26 * S && st.inv <= 0) { o.hit = true; st.lives--; LIVE.ev('storm', {lives: st.lives}); st.inv = 1.3; SFX.hurt(); buzz(150); shake(stage); const h = $('cHurt'); h.classList.add('on'); setTimeout(() => h.classList.remove('on'), 60);
           if (st.lives <= 0) { st.phase = 'dead'; st.end = true; setTimeout(finish, 700); } } } }
     st.objs = st.objs.filter(o => o.y > -120 * S && !(o.hit && o.k === 'heart'));
     st.inv -= dt;
@@ -644,6 +664,7 @@ const playChute = () => {
     for (const c of bg.filter(c => c.z >= .8)) { c.y -= (rise || 60 * S) * c.z * 1.1 * dt; if (c.y < -200 * S) { c.y = H + 120 * S; c.x = rnd(-100, W / S) * S; } const w = 260 * S * c.z; cx.globalAlpha = st.phase === 'fall' ? .5 : .3; cx.drawImage(CLOUD, c.x, c.y, w, w * .63); }
     cx.globalAlpha = 1;
     if (st.phase === 'land') { cx.fillStyle = `rgba(233,223,192,${Math.max(0, .55 - st.t * .5)})`; cx.beginPath(); cx.ellipse(st.x, st.py + 40 * S, (30 + st.t * 120) * S, (8 + st.t * 30) * S, 0, 0, 7); cx.fill(); }
+    LIVE.state({g: 'chute', x: +(st.x / W).toFixed(3), y: +(st.py / H).toFixed(3), alt: Math.round(st.alt), h: st.hearts, l: st.lives, ph: st.phase, ar: +(H / W).toFixed(3), o: st.objs.slice(0, 24).map(o => [o.k === 'heart' ? 1 : 2, +(o.x / W).toFixed(3), +(o.y / H).toFixed(3)])});
     hud(); requestAnimationFrame(frame); };
   requestAnimationFrame(frame);
   const finish = () => { chute = null; removeEventListener('keydown', key); stage.onpointerdown = stage.onpointermove = null; ob.classList.remove('on');
@@ -668,9 +689,9 @@ const playTrousse = () => {
   const next = () => { if (st.i >= list.length) return end(); const it = list[st.i]; $('tN').textContent = st.i + 1; $('tS').textContent = st.ok;
     im.style.transition = 'none'; im.style.transform = ''; im.style.opacity = 1; im.src = svg(it.i); $('tName').textContent = it.n;
     im.classList.remove('spin'); void im.offsetWidth; im.classList.add('spin'); im.style.transition = ''; SFX.pop();
-    st.lim = Math.max(1.5, 3 - st.i * .14); st.t0 = performance.now(); st.lock = false; };
+    st.lim = Math.max(1.5, 3 - st.i * .14); st.t0 = performance.now(); st.lock = false; LIVE.ev('item', {n: st.i + 1, of: list.length, name: it.n, ok: st.ok}); };
   const pick = bk => { if (st.lock || tr !== st) return; st.lock = true; const it = list[st.i], b = bk && $('tBins').querySelector(`[data-b="${bk}"]`);
-    const good = bk && it.b === bk; im.classList.remove('spin');
+    const good = bk && it.b === bk; im.classList.remove('spin'); LIVE.ev('pick', {name: it.n, bin: bk || 'temps écoulé', good: !!good, ok: st.ok + (good ? 1 : 0)});
     if (b) { const r1 = im.getBoundingClientRect(), r2 = b.getBoundingClientRect(); im.style.transform = `translate(${r2.left + r2.width / 2 - r1.left - r1.width / 2}px,${r2.top + 20 - r1.top - r1.height / 2}px) scale(.25) rotate(25deg)`; im.style.opacity = .2; }
     else { im.style.transform = 'scale(.4) rotate(-30deg)'; im.style.opacity = 0; }
     if (good) { st.ok++; st.streak++; SFX.ok(); b.classList.add('ok'); setTimeout(() => burst(b, 22), 300); if (st.streak >= 3) popTxt($('sTrousse'), `Série x${st.streak} !`, b.offsetLeft, b.offsetTop - 40, '#4cd07a'); }
@@ -702,9 +723,9 @@ const playInf = () => {
   const next = () => { if (st.i >= list.length) return end(); $('iN').textContent = st.i + 1; $('iS').textContent = st.ok;
     st.skin = SKINS[Math.floor(Math.random() * SKINS.length)]; pat.src = svgSoldier(st.skin, 's'); pat.className = 'pat'; void pat.offsetWidth; pat.classList.add('in');
     bub.textContent = ''; bub.classList.remove('in');
-    setTimeout(() => { if (inf !== st) return; bub.textContent = list[st.i].s; bub.classList.remove('in'); void bub.offsetWidth; bub.classList.add('in'); SFX.pop();
+    setTimeout(() => { if (inf !== st) return; bub.textContent = list[st.i].s; bub.classList.remove('in'); void bub.offsetWidth; bub.classList.add('in'); SFX.pop(); LIVE.ev('patient', {n: st.i + 1, of: list.length, txt: list[st.i].s, ok: st.ok});
       st.lim = Math.max(2.8, 5 - st.i * .25); st.t0 = performance.now(); st.lock = false; }, 450); };
-  const care = k => { if (st.lock || inf !== st) return; st.lock = true; const good = k && list[st.i].c === k, b = k && $('iCares').querySelector(`[data-c="${k}"]`);
+  const care = k => { if (st.lock || inf !== st) return; st.lock = true; LIVE.ev('care', {care: k || 'temps écoulé', good: !!(k && list[st.i].c === k), ok: st.ok + (k && list[st.i].c === k ? 1 : 0)}); const good = k && list[st.i].c === k, b = k && $('iCares').querySelector(`[data-c="${k}"]`);
     if (good) { st.ok++; SFX.ok(); pat.src = svgSoldier(st.skin, 'h'); bub.textContent = ['Merci infirmière !', 'Ça va déjà mieux !', 'Vous êtes la meilleure !', 'Guéri, chef !', 'Magique, merci !'][st.i % 5]; pat.classList.add('hop'); burst(pat, 26, ['#4cd07a', '#ffffff', '#ffc94a']); b.classList.add('ok'); }
     else { SFX.ko(); buzz(90); bub.textContent = k ? 'Euh… je crois pas que ça aide.' : 'Bon… je vais me débrouiller.'; shake($('ward')); if (b) b.classList.add('ko'); }
     $('iS').textContent = st.ok;
@@ -718,7 +739,7 @@ const playInf = () => {
 };
 
 /* ================== RÉSULTAT ================== */
-const result = async (ok, score, stars, txt) => {
+const result = async (ok, score, stars, txt) => { LIVE.ev('result', {g: G.id, ok, score, stars, txt, fails: (fails[G.id] || 0) + (ok ? 0 : 1)});
   fails[G.id] = (fails[G.id] || 0) + (ok ? 0 : 1);
   const mercy = !ok && fails[G.id] >= 3, pass = ok || mercy;
   await show('sRes');
@@ -742,7 +763,7 @@ $('rRetry').addEventListener('click', launch);
 $('medal').src = svg('medal');
 async function ceremony() { await show('sCer'); SFX.fanfare(); setTimeout(() => { confettiK(150); SFX.stamp(); }, 1000); }
 let li = 0, typing = false, skipT = false;
-const typeLine = async () => { typing = true; skipT = false; $('dlgN').style.visibility = 'hidden'; const t = $('dlgT'); t.textContent = '';
+const typeLine = async () => { LIVE.ev('letter', {li, of: CFG.lettre.length, txt: CFG.lettre[li]}); typing = true; skipT = false; $('dlgN').style.visibility = 'hidden'; const t = $('dlgT'); t.textContent = '';
   for (const ch of CFG.lettre[li]) { t.textContent += ch; if (!skipT) { if (ch !== ' ') SFX.type(); await sleep(/[.,!?…]/.test(ch) ? 200 : 30); } }
   typing = false; $('dlgN').style.visibility = '';
   if (li === CFG.lettre.length - 1) { $('dlgN').textContent = '♥'; $('toPhotos').hidden = false; } };
@@ -755,7 +776,7 @@ const PH = CFG.photos.map(src => { const im = new Image(); im.src = src; return 
 const card = $('card'), gal = $('gal'), halo = $('halo'), bk = $('bokeh'), bx = bk.getContext('2d');
 $('dots').innerHTML = CFG.photos.map(() => '<i></i>').join('');
 let bgFlip = false;
-const setPhoto = () => { const src = CFG.photos[pi], u = `url("${src.replace(/"/g, '')}")`, im = PH[pi];
+const setPhoto = () => { LIVE.ev('photo', {pi, of: CFG.photos.length}); const src = CFG.photos[pi], u = `url("${src.replace(/"/g, '')}")`, im = PH[pi];
   const ar = im.naturalWidth ? im.naturalWidth / im.naturalHeight : .75; card.style.setProperty('--ar', ar.toFixed(3));
   $('phImg').style.backgroundImage = u; $('cg').style.backgroundImage = u;
   const a = $(bgFlip ? 'gbgA' : 'gbgB'), b = $(bgFlip ? 'gbgB' : 'gbgA'); a.style.backgroundImage = u; a.classList.add('on'); b.classList.remove('on'); bgFlip = !bgFlip;
@@ -796,11 +817,11 @@ let gP = 0, gOpen = false, motionOn = false;
 const gift = $('gift'), gz = $('gz');
 gift.src = svg('gift');
 const setMeter = () => { $('gMeter').style.width = Math.min(100, gP * 100) + '%'; };
-const addShake = (k = .13) => { if (gOpen || cur !== 'sGift') return; A(); gP = Math.min(1, gP + k); setMeter();
+const addShake = (k = .13) => { if (gOpen || cur !== 'sGift') return; A(); gP = Math.min(1, gP + k); setMeter(); LIVE.state({g: 'gift', p: +gP.toFixed(2)});
   tn(392 + gP * 330, 0, .2, 'sine', .05); buzz(25); if (Math.random() < .5) burst(gift, 4 + Math.round(gP * 10));
   $('giftHint').textContent = gP < .35 ? 'Secoue le cadeau avec ton doigt !' : gP < .7 ? 'Encore !' : 'Presque !';
   if (gP >= 1) openGift(); };
-const openGift = async () => { gOpen = true; gift.src = svg('giftOpen'); SFX.fanfare(); buzz(200); confettiK(200); burst(gift, 70);
+const openGift = async () => { gOpen = true; LIVE.ev('gift_open'); gift.src = svg('giftOpen'); SFX.fanfare(); buzz(200); confettiK(200); burst(gift, 70);
   $('giftHint').hidden = true; $('meterBox').hidden = true; 
   await sleep(700); gz.classList.add('gone'); await sleep(550); gz.hidden = true; $('gTitle').textContent = 'Ton cadeau'; $('reveal').classList.add('on'); confettiK(80); };
 /* secouer avec le doigt (aller-retour rapide) ou taper */
